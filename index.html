@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAn Music</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Thư viện kết nối Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- Hộp thoại nhập username khi mới lần đầu vào trang -->
+  <div id="usernameModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Nhập tên của bạn</h3>
+      <p class="status-text">Dùng để chào mừng và hiển thị khi bạn bình luận bài hát.</p>
+      <input type="text" id="usernameInput" placeholder="Nhập username (ví dụ: Minh, Tùng...)" maxlength="30">
+      <button id="usernameOkBtn" class="btn-white">OK</button>
+      <p id="usernameError" class="status-text"></p>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>BAn Music</h1>
+        <p id="welcomeBanner" class="welcome-text"></p>
+      </div>
+      <button id="changeUsernameBtn" class="btn-outline hidden">Đổi tên</button>
+    </header>
+
+    <!-- Bảng Admin bí mật: bấm Ctrl + Shift + U để mở/đóng -->
+    <section id="adminPanel" class="admin-panel hidden">
+      <div class="upload-header">
+        <h3>Đăng bài hát mới</h3>
+        <button id="closeAdminBtn" class="btn-outline">Ẩn</button>
+      </div>
+      <input type="text" id="songTitle" placeholder="Tên bài hát">
+      <input type="text" id="songArtist" placeholder="Tên nghệ sĩ">
+      <label class="file-label">File nhạc (.mp3)</label>
+      <input type="file" id="audioFile" accept="audio/*">
+      <label class="file-label">Ảnh bìa (tùy chọn)</label>
+      <input type="file" id="coverFile" accept="image/*">
+      <button id="uploadBtn" class="btn-white">Tải lên</button>
+      <p id="uploadStatus" class="status-text"></p>
+
+      <!-- Khu vực quản lý & xóa bài đã đăng -->
+      <div class="manage-section">
+        <h3>Quản lý bài đã đăng</h3>
+        <div id="manageSongList" class="manage-list">
+          <p class="status-text">Chưa có bài nào.</p>
+        </div>
+      </div>
+
+      <!-- Khu vực tạo danh sách phát mới -->
+      <div class="manage-section">
+        <h3>Tạo danh sách mới</h3>
+        <input type="text" id="playlistName" placeholder="Tên danh sách (ví dụ: Nhạc chill, Phonk...)">
+        <label class="file-label">Ảnh danh sách (tùy chọn)</label>
+        <input type="file" id="playlistCoverFile" accept="image/*">
+        <label class="file-label">Chọn bài hát đã phát hành cho vào danh sách</label>
+        <div id="playlistSongPicker" class="song-picker">
+          <p class="status-text">Chưa có bài hát nào để chọn.</p>
+        </div>
+        <button id="createPlaylistBtn" class="btn-white">Tạo danh sách</button>
+        <p id="playlistStatus" class="status-text"></p>
+      </div>
+
+      <!-- Khu vực quản lý & xóa danh sách -->
+      <div class="manage-section">
+        <h3>Danh sách đã tạo</h3>
+        <div id="managePlaylistList" class="manage-list">
+          <p class="status-text">Chưa có danh sách nào.</p>
+        </div>
+      </div>
+
+      <!-- Khu vực xem & quản lý bình luận của bạn bè -->
+      <div class="manage-section">
+        <h3>Quản lý bình luận</h3>
+        <div id="adminCommentList" class="manage-list">
+          <p class="status-text">Chưa có bình luận nào.</p>
+        </div>
+      </div>
+    </section>
+
+    <main>
+      <div class="section-header">
+        <h2>Bản phát hành mới nhất</h2>
+        <button id="showAllReleasesBtn" class="btn-outline hidden">Xem tất cả bản phát hành</button>
+      </div>
+      <div id="songList" class="song-grid">
+        <p class="status-text">Đang tải nhạc...</p>
+      </div>
+
+      <!-- Mục danh sách nằm dưới bản phát hành -->
+      <div class="playlist-section">
+        <h2>Danh sách phát</h2>
+        <div id="playlistGrid" class="song-grid">
+          <p class="status-text">Chưa có danh sách nào.</p>
+        </div>
+      </div>
+
+      <!-- Khu vực bình luận của bài hát đang chọn -->
+      <section id="commentSection" class="comment-section">
+        <h2 id="commentHeading">Bình luận</h2>
+        <div id="commentFormBox" class="comment-form hidden">
+          <input type="text" id="commentInput" placeholder="Viết bình luận của bạn..." maxlength="300">
+          <button id="sendCommentBtn" class="btn-white">Gửi</button>
+        </div>
+        <p id="commentStatus" class="status-text">Chọn một bài hát để xem và gửi bình luận.</p>
+        <div id="commentList" class="comment-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Thanh phát nhạc cố định ở đáy màn hình -->
+  <footer class="player-bar">
+    <div class="song-info">
+      <img id="currentCover" src="https://via.placeholder.com/56/282828/FFFFFF?text=♪" alt="Cover">
+      <div>
+        <div id="currentTitle">Chưa chọn bài nào</div>
+        <div id="currentArtist" class="artist">---</div>
+      </div>
+    </div>
+
+    <div class="player-controls">
+      <div class="buttons">
+        <button id="prevBtn">⏮</button>
+        <button id="playPauseBtn" class="play-btn">▶</button>
+        <button id="nextBtn">⏭</button>
+      </div>
+      <div class="progress-container">
+        <span id="currentTime">0:00</span>
+        <input type="range" id="progressBar" value="0" min="0" max="100">
+        <span id="duration">0:00</span>
+      </div>
+    </div>
+
+    <div class="volume-control">
+      <span>🔊</span>
+      <input type="range" id="volumeBar" min="0" max="1" step="0.05" value="0.8">
+    </div>
+  </footer>
+
+  <audio id="audioPlayer"></audio>
+  <script src="app.js"></script>
+</body>
+</html>
