@@ -12,8 +12,13 @@
   <!-- Hộp thoại nhập username khi mới lần đầu vào trang -->
   <div id="usernameModal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h3>Nhập tên của bạn</h3>
-      <p class="status-text">Dùng để chào mừng và hiển thị khi bạn bình luận bài hát.</p>
+      <div class="modal-brand">
+        <img src="B.jpg" alt="BAn Music Logo" class="brand-logo-sm">
+        <div>
+          <h3>Nhập tên của bạn</h3>
+          <p class="status-text">Dùng để chào mừng và hiển thị khi bạn bình luận bài hát.</p>
+        </div>
+      </div>
       <input type="text" id="usernameInput" placeholder="Nhập username (ví dụ: Minh, Tùng...)" maxlength="30">
       <button id="usernameOkBtn" class="btn-white">OK</button>
       <p id="usernameError" class="status-text"></p>
@@ -22,9 +27,12 @@
 
   <div class="container">
     <header>
-      <div>
-        <h1>BAn Music</h1>
-        <p id="welcomeBanner" class="welcome-text"></p>
+      <div class="brand-header">
+        <img src="B.jpg" alt="BAn Music Logo" class="brand-logo">
+        <div>
+          <h1>BAn Music</h1>
+          <p id="welcomeBanner" class="welcome-text"></p>
+        </div>
       </div>
       <button id="changeUsernameBtn" class="btn-outline hidden">Đổi tên</button>
     </header>
@@ -116,7 +124,7 @@
   <!-- Thanh phát nhạc cố định ở đáy màn hình -->
   <footer class="player-bar">
     <div class="song-info">
-      <img id="currentCover" src="https://via.placeholder.com/56/282828/FFFFFF?text=♪" alt="Cover">
+      <img id="currentCover" src="B.jpg" alt="Cover">
       <div>
         <div id="currentTitle">Chưa chọn bài nào</div>
         <div id="currentArtist" class="artist">---</div>
