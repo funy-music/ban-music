@@ -3,7 +3,7 @@ const SUPABASE_URL = "https://stxexofvniiefcrxdwua.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_iYkFqIKK0Stdk7XMwUoFOA_b0V2TCSJ";
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const DEFAULT_COVER = "https://via.placeholder.com/300/282828/FFFFFF?text=BAn+Music";
+const DEFAULT_COVER = "B.jpg";
 const USERNAME_STORAGE_KEY = "ban_music_username";
 
 let allSongs = [];
@@ -565,7 +565,7 @@ async function deleteSong(song, btnEl) {
     audioPlayer.src = "";
     currentTitleEl.textContent = "Chưa chọn bài nào";
     currentArtistEl.textContent = "---";
-    currentCoverEl.src = "https://via.placeholder.com/56/282828/FFFFFF?text=♪";
+    currentCoverEl.src = "B.jpg";
   }
 
   uploadStatus.textContent = `Đã xóa "${song.title}".`;
