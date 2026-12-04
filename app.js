@@ -13,6 +13,7 @@ let currentSongIndex = 0;
 let currentSelectedSong = null;
 let playlists = [];
 let allComments = [];
+let searchQuery = "";
 let currentUsername = localStorage.getItem(USERNAME_STORAGE_KEY) || "";
 
 // Phần tử username & lời chào
@@ -24,6 +25,7 @@ const welcomeBanner = document.getElementById("welcomeBanner");
 const changeUsernameBtn = document.getElementById("changeUsernameBtn");
 
 // Phần tử giao diện trình phát & mục hiển thị
+const songSearchInput = document.getElementById("songSearchInput");
 const songListEl = document.getElementById("songList");
 const showAllReleasesBtn = document.getElementById("showAllReleasesBtn");
 const playlistGridEl = document.getElementById("playlistGrid");
@@ -65,6 +67,15 @@ const createPlaylistBtn = document.getElementById("createPlaylistBtn");
 const playlistStatus = document.getElementById("playlistStatus");
 const managePlaylistListEl = document.getElementById("managePlaylistList");
 const adminCommentListEl = document.getElementById("adminCommentList");
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 // Xử lý username lần đầu vào trang
 function updateUsernameUI() {
@@ -153,7 +164,7 @@ async function fetchReleases() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    songListEl.innerHTML = `<p class="status-text">Lỗi tải nhạc: ${error.message}</p>`;
+    songListEl.innerHTML = `<p class="status-text">Lỗi tải nhạc: ${escapeHtml(error.message)}</p>`;
     return;
   }
 
@@ -188,7 +199,7 @@ async function fetchPlaylists() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    playlistGridEl.innerHTML = `<p class="status-text">Lỗi tải danh sách: ${error.message}</p>`;
+    playlistGridEl.innerHTML = `<p class="status-text">Lỗi tải danh sách: ${escapeHtml(error.message)}</p>`;
     return;
   }
 
@@ -220,43 +231,72 @@ function getSongsForPlaylist(playlist) {
     .filter(Boolean);
 }
 
-// 2. Hiển thị lưới bài hát
+function getFilteredSongs() {
+  const baseList = activePlaylistId !== null ? activeQueue : allSongs;
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return baseList;
+
+  return baseList.filter((song) => {
+    const title = (song.title || "").toLowerCase();
+    const artist = (song.artist || "").toLowerCase();
+    return title.includes(q) || artist.includes(q);
+  });
+}
+
+// 2. Hiển thị danh sách bài hát dạng hàng ngang với ảnh bìa nhỏ
 function renderReleases() {
   songListEl.innerHTML = "";
-  const listToShow = activePlaylistId !== null ? activeQueue : allSongs;
-  showAllReleasesBtn.classList.toggle("hidden", activePlaylistId === null);
+  const listToShow = getFilteredSongs();
+  showAllReleasesBtn.classList.toggle("hidden", activePlaylistId === null && !searchQuery.trim());
 
   if (listToShow.length === 0) {
-    songListEl.innerHTML = activePlaylistId !== null
-      ? `<p class="status-text">Danh sách này chưa có bài hát nào.</p>`
-      : `<p class="status-text">Chưa có bài hát nào. Bấm Ctrl + Shift + U để đăng bài đầu tiên.</p>`;
+    if (searchQuery.trim()) {
+      songListEl.innerHTML = `<p class="status-text">Không tìm thấy bài hát nào khớp với "${escapeHtml(searchQuery.trim())}".</p>`;
+    } else if (activePlaylistId !== null) {
+      songListEl.innerHTML = `<p class="status-text">Danh sách này chưa có bài hát nào.</p>`;
+    } else {
+      songListEl.innerHTML = `<p class="status-text">Chưa có bài hát nào. Bấm Ctrl + Shift + U để đăng bài đầu tiên.</p>`;
+    }
     return;
   }
 
-  listToShow.forEach((song, index) => {
-    const card = document.createElement("div");
-    card.className = "song-card";
-    const isPlayingThis = currentSelectedSong && currentSelectedSong.id === song.id && audioPlayer.src;
-    if (isPlayingThis) {
-      card.classList.add("active");
+  listToShow.forEach((song) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "song-row";
+
+    const isCurrentSong = currentSelectedSong && currentSelectedSong.id === song.id && audioPlayer.src;
+    if (isCurrentSong) {
+      row.classList.add("active");
     }
 
-    const coverImg = song.cover_url || DEFAULT_COVER;
-    card.innerHTML = `
-      <img src="${coverImg}" alt="${song.title}">
-      <div class="title">${song.title}</div>
-      <div class="artist">${song.artist}</div>
+    const coverImg = escapeHtml(song.cover_url || DEFAULT_COVER);
+    const isPlayingNow = isCurrentSong && !audioPlayer.paused;
+
+    row.innerHTML = `
+      <img class="song-row-cover" src="${coverImg}" alt="${escapeHtml(song.title)}">
+      <div class="song-row-meta">
+        <div class="song-row-title">${escapeHtml(song.title)}</div>
+        <div class="song-row-artist">${escapeHtml(song.artist)}</div>
+      </div>
+      <span class="song-row-play" aria-hidden="true">${isPlayingNow ? "⏸" : "▶"}</span>
     `;
 
-    card.addEventListener("click", () => {
-      if (activePlaylistId === null) {
-        activeQueue = [...allSongs];
-      }
-      loadSong(index);
+    row.addEventListener("click", () => {
+      activeQueue = [...listToShow];
+      const indexInQueue = activeQueue.findIndex((item) => item.id === song.id);
+      loadSong(indexInQueue >= 0 ? indexInQueue : 0);
       playSong();
     });
 
-    songListEl.appendChild(card);
+    songListEl.appendChild(row);
+  });
+}
+
+if (songSearchInput) {
+  songSearchInput.addEventListener("input", (e) => {
+    searchQuery = e.target.value || "";
+    renderReleases();
   });
 }
 
@@ -277,10 +317,10 @@ function renderPlaylists() {
     }
 
     const songsInPl = getSongsForPlaylist(pl);
-    const coverImg = pl.cover_url || DEFAULT_COVER;
+    const coverImg = escapeHtml(pl.cover_url || DEFAULT_COVER);
     card.innerHTML = `
-      <img src="${coverImg}" alt="${pl.name}">
-      <div class="title">${pl.name}</div>
+      <img src="${coverImg}" alt="${escapeHtml(pl.name)}">
+      <div class="title">${escapeHtml(pl.name)}</div>
       <div class="artist">${songsInPl.length} bài hát</div>
     `;
 
@@ -301,6 +341,8 @@ function renderPlaylists() {
 
 showAllReleasesBtn.addEventListener("click", () => {
   activePlaylistId = null;
+  searchQuery = "";
+  if (songSearchInput) songSearchInput.value = "";
   activeQueue = [...allSongs];
   renderPlaylists();
   renderReleases();
@@ -336,10 +378,10 @@ function renderCommentsForSelectedSong() {
     div.className = "comment-item";
     div.innerHTML = `
       <div class="comment-top">
-        <span class="comment-author">${cmt.username}</span>
-        <span class="comment-time">${formatCommentTime(cmt.created_at)}</span>
+        <span class="comment-author">${escapeHtml(cmt.username)}</span>
+        <span class="comment-time">${escapeHtml(formatCommentTime(cmt.created_at))}</span>
       </div>
-      <div class="comment-body">${cmt.content}</div>
+      <div class="comment-body">${escapeHtml(cmt.content)}</div>
     `;
     commentListEl.appendChild(div);
   });
@@ -408,9 +450,9 @@ function renderAdminComments() {
     item.className = "manage-item";
     item.innerHTML = `
       <div class="manage-text">
-        <div class="manage-title">${cmt.username} · <span class="manage-artist">${songName}</span></div>
-        <div class="comment-body">${cmt.content}</div>
-        <div class="comment-time">${formatCommentTime(cmt.created_at)}</div>
+        <div class="manage-title">${escapeHtml(cmt.username)} · <span class="manage-artist">${escapeHtml(songName)}</span></div>
+        <div class="comment-body">${escapeHtml(cmt.content)}</div>
+        <div class="comment-time">${escapeHtml(formatCommentTime(cmt.created_at))}</div>
       </div>
       <button class="btn-delete">Xóa</button>
     `;
@@ -445,8 +487,8 @@ function renderPlaylistSongPicker() {
     const label = document.createElement("label");
     label.className = "picker-item";
     label.innerHTML = `
-      <input type="checkbox" value="${song.id}">
-      <span>${song.title} - ${song.artist}</span>
+      <input type="checkbox" value="${escapeHtml(song.id)}">
+      <span>${escapeHtml(song.title)} - ${escapeHtml(song.artist)}</span>
     `;
     playlistSongPickerEl.appendChild(label);
   });
@@ -464,17 +506,17 @@ function renderManageList() {
   allSongs.forEach((song) => {
     const item = document.createElement("div");
     item.className = "manage-item";
-    const coverImg = song.cover_url || DEFAULT_COVER;
+    const coverImg = escapeHtml(song.cover_url || DEFAULT_COVER);
 
     item.innerHTML = `
       <div class="manage-meta">
-        <img src="${coverImg}" alt="${song.title}">
+        <img src="${coverImg}" alt="${escapeHtml(song.title)}">
         <div class="manage-text">
-          <div class="manage-title">${song.title}</div>
-          <div class="manage-artist">${song.artist}</div>
+          <div class="manage-title">${escapeHtml(song.title)}</div>
+          <div class="manage-artist">${escapeHtml(song.artist)}</div>
         </div>
       </div>
-      <button class="btn-delete" data-id="${song.id}">Xóa</button>
+      <button class="btn-delete" data-id="${escapeHtml(song.id)}">Xóa</button>
     `;
 
     const delBtn = item.querySelector(".btn-delete");
@@ -496,14 +538,14 @@ function renderManagePlaylists() {
   playlists.forEach((pl) => {
     const item = document.createElement("div");
     item.className = "manage-item";
-    const coverImg = pl.cover_url || DEFAULT_COVER;
+    const coverImg = escapeHtml(pl.cover_url || DEFAULT_COVER);
     const count = getSongsForPlaylist(pl).length;
 
     item.innerHTML = `
       <div class="manage-meta">
-        <img src="${coverImg}" alt="${pl.name}">
+        <img src="${coverImg}" alt="${escapeHtml(pl.name)}">
         <div class="manage-text">
-          <div class="manage-title">${pl.name}</div>
+          <div class="manage-title">${escapeHtml(pl.name)}</div>
           <div class="manage-artist">${count} bài hát</div>
         </div>
       </div>
@@ -627,11 +669,13 @@ function loadSong(index) {
 function playSong() {
   audioPlayer.play();
   playPauseBtn.textContent = "⏸";
+  renderReleases();
 }
 
 function pauseSong() {
   audioPlayer.pause();
   playPauseBtn.textContent = "▶";
+  renderReleases();
 }
 
 playPauseBtn.addEventListener("click", () => {
