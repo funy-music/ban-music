@@ -7,6 +7,7 @@ const DEFAULT_COVER = "B.jpg";
 const USERNAME_STORAGE_KEY = "ban_music_username";
 const PLAYER_STATE_KEY = "ban_music_player_state_v1";
 const LIKED_SONGS_PREFIX = "ban_music_liked_songs_";
+const OFFICIAL_CREATOR_USERNAME = "bình anx";
 
 // Chế độ lặp lại: 0 = tắt, 1 = lặp toàn bộ hàng chờ, 2 = lặp 1 bài
 const REPEAT_OFF = 0;
@@ -27,6 +28,7 @@ let repeatMode = REPEAT_OFF;
 let editingPlaylistId = null;
 let currentUsername = localStorage.getItem(USERNAME_STORAGE_KEY) || "";
 let likedSongIds = new Set();
+let lastSavedSecond = -1;
 
 // Phần tử username & lời chào
 const usernameModal = document.getElementById("usernameModal");
@@ -89,6 +91,7 @@ const playlistStatus = document.getElementById("playlistStatus");
 const managePlaylistListEl = document.getElementById("managePlaylistList");
 const adminCommentListEl = document.getElementById("adminCommentList");
 
+// --- Tiện ích chung ---
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -96,6 +99,74 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function isOfficialBanUsername(username) {
+  return String(username ?? "").trim().toLowerCase() === OFFICIAL_CREATOR_USERNAME;
+}
+
+function getTiltedWhiteCheckBadgeHtml() {
+  return `
+    <span class="verified-app-badge" title="Tài khoản chính chủ BAn Music" aria-label="Đã xác minh">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="3.5" fill="#ffffff" />
+        <path
+          d="M7.5 12.3L10.4 15.2L16.7 8.9"
+          fill="none"
+          stroke="#09090b"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </span>
+  `;
+}
+
+function sanitizeFileName(filename) {
+  const dotIndex = filename.lastIndexOf(".");
+  const baseName = dotIndex !== -1 ? filename.slice(0, dotIndex) : filename;
+  const ext = dotIndex !== -1 ? filename.slice(dotIndex).toLowerCase() : "";
+
+  const cleanBase = baseName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "file";
+
+  return `${cleanBase}${ext}`;
+}
+
+function formatCommentTime(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  return d.toLocaleString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit"
+  });
+}
+
+function formatTime(seconds) {
+  if (isNaN(seconds)) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+
+function getSongCommentCount(songId) {
+  return allComments.filter((c) => Number(c.song_id) === Number(songId)).length;
+}
+
+function extractStoragePath(publicUrl) {
+  if (!publicUrl) return null;
+  const marker = "/object/public/music/";
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
 }
 
 // --- Yêu thích theo username ---
@@ -130,9 +201,6 @@ function toggleLikeSong(songId) {
   }
   saveLikedSongs();
   renderReleases();
-  if (onlyLiked) {
-    renderReleases();
-  }
 }
 
 function updateLikedUI() {
@@ -216,7 +284,7 @@ repeatBtn.addEventListener("click", () => {
   savePlayerState();
 });
 
-// --- Xử lý username lần đầu vào trang ---
+// --- Username & Admin Panel ---
 function updateUsernameUI() {
   if (currentUsername) {
     welcomeBanner.textContent = `Chào mừng ${currentUsername} tới BAn Music!`;
@@ -257,7 +325,6 @@ changeUsernameBtn.addEventListener("click", () => {
   updateUsernameUI();
 });
 
-// Hotkey bí mật: Ctrl + Shift + U để mở/đóng Admin Panel
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "u") {
     e.preventDefault();
@@ -269,39 +336,28 @@ closeAdminBtn.addEventListener("click", () => {
   adminPanel.classList.add("hidden");
 });
 
-// Làm sạch tên file để tránh lỗi tiếng Việt có dấu / ký tự đặc biệt trên Supabase Storage
-function sanitizeFileName(filename) {
-  const dotIndex = filename.lastIndexOf(".");
-  const baseName = dotIndex !== -1 ? filename.slice(0, dotIndex) : filename;
-  const ext = dotIndex !== -1 ? filename.slice(dotIndex).toLowerCase() : "";
-
-  const cleanBase = baseName
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .replace(/[^a-zA-Z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "file";
-
-  return `${cleanBase}${ext}`;
+// --- Dữ liệu Supabase ---
+function getSongsForPlaylist(playlist) {
+  const ids = Array.isArray(playlist.song_ids) ? playlist.song_ids : [];
+  return ids
+    .map((id) => allSongs.find((s) => Number(s.id) === Number(id)))
+    .filter(Boolean);
 }
 
-function formatCommentTime(isoStr) {
-  if (!isoStr) return "";
-  const d = new Date(isoStr);
-  return d.toLocaleString("vi-VN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    day: "2-digit",
-    month: "2-digit"
-  });
+function syncActiveQueueWithData() {
+  if (activePlaylistId === null) {
+    activeQueue = [...allSongs];
+  } else {
+    const currentPl = playlists.find((p) => Number(p.id) === Number(activePlaylistId));
+    if (currentPl) {
+      activeQueue = getSongsForPlaylist(currentPl);
+    } else {
+      activePlaylistId = null;
+      activeQueue = [...allSongs];
+    }
+  }
 }
 
-function getSongCommentCount(songId) {
-  return allComments.filter((c) => Number(c.song_id) === Number(songId)).length;
-}
-
-// 1. Tải danh sách bài hát, danh sách phát & bình luận từ Supabase
 async function fetchReleases() {
   const { data, error } = await supabaseClient
     .from("songs")
@@ -322,24 +378,10 @@ async function fetchReleases() {
 
   renderReleases();
   renderManageList();
-  renderPlaylistSongPicker();
+  renderPlaylistSongPicker(editingPlaylistId ? getEditingPlaylistSongIds() : []);
   renderCommentsForSelectedSong();
   renderAdminComments();
   updateLikedUI();
-}
-
-function syncActiveQueueWithData() {
-  if (activePlaylistId === null) {
-    activeQueue = [...allSongs];
-  } else {
-    const currentPl = playlists.find((p) => Number(p.id) === Number(activePlaylistId));
-    if (currentPl) {
-      activeQueue = getSongsForPlaylist(currentPl);
-    } else {
-      activePlaylistId = null;
-      activeQueue = [...allSongs];
-    }
-  }
 }
 
 async function fetchPlaylists() {
@@ -377,13 +419,7 @@ async function fetchComments() {
   renderReleases();
 }
 
-function getSongsForPlaylist(playlist) {
-  const ids = Array.isArray(playlist.song_ids) ? playlist.song_ids : [];
-  return ids
-    .map((id) => allSongs.find((s) => Number(s.id) === Number(id)))
-    .filter(Boolean);
-}
-
+// --- Hiển thị bài hát, nổi bật & danh sách phát ---
 function getFilteredSongs() {
   const baseList = activePlaylistId !== null ? activeQueue : allSongs;
   const q = searchQuery.trim().toLowerCase();
@@ -427,15 +463,13 @@ function renderFeaturedRelease(listToShow) {
     if (isCurrent) {
       audioPlayer.paused ? playSong() : pauseSong();
     } else {
-      loadSong(idx >= 0 ? idx : 0);
-      playSong();
+      loadSong(idx >= 0 ? idx : 0, true);
     }
   });
 
   featuredReleaseEl.appendChild(box);
 }
 
-// 2. Hiển thị danh sách bài hát dạng hàng ngang với ảnh bìa nhỏ
 function renderReleases() {
   songListEl.innerHTML = "";
   const activePlaylist = activePlaylistId !== null
@@ -521,8 +555,7 @@ function renderReleases() {
       if (isCurrentSong) {
         audioPlayer.paused ? playSong() : pauseSong();
       } else {
-        loadSong(indexInQueue >= 0 ? indexInQueue : 0);
-        playSong();
+        loadSong(indexInQueue >= 0 ? indexInQueue : 0, true);
       }
     };
 
@@ -545,7 +578,6 @@ if (songSearchInput) {
   });
 }
 
-// Hiển thị mục Danh sách phát nằm dưới Bản phát hành mới nhất
 function renderPlaylists() {
   playlistGridEl.innerHTML = "";
 
@@ -575,8 +607,7 @@ function renderPlaylists() {
       renderPlaylists();
       renderReleases();
       if (activeQueue.length > 0) {
-        loadSong(0);
-        playSong();
+        loadSong(0, true);
       }
       savePlayerState();
     });
@@ -597,7 +628,7 @@ showAllReleasesBtn.addEventListener("click", () => {
   savePlayerState();
 });
 
-// 3. Bình luận trong bài hát đang chọn
+// --- Bình luận ---
 function renderCommentsForSelectedSong() {
   commentListEl.innerHTML = "";
 
@@ -625,9 +656,16 @@ function renderCommentsForSelectedSong() {
   songComments.forEach((cmt) => {
     const div = document.createElement("div");
     div.className = "comment-item";
+    const verifiedBadgeHtml = isOfficialBanUsername(cmt.username)
+      ? getTiltedWhiteCheckBadgeHtml()
+      : "";
+
     div.innerHTML = `
       <div class="comment-top">
-        <span class="comment-author">${escapeHtml(cmt.username)}</span>
+        <span class="comment-author-wrap">
+          <span class="comment-author">${escapeHtml(cmt.username)}</span>
+          ${verifiedBadgeHtml}
+        </span>
         <span class="comment-time">${escapeHtml(formatCommentTime(cmt.created_at))}</span>
       </div>
       <div class="comment-body">${escapeHtml(cmt.content)}</div>
@@ -682,7 +720,7 @@ commentInput.addEventListener("keydown", (e) => {
   }
 });
 
-// Hiển thị toàn bộ bình luận cho bro trong Admin Panel để xem & xóa
+// --- Quản trị Admin ---
 function renderAdminComments() {
   adminCommentListEl.innerHTML = "";
 
@@ -723,7 +761,12 @@ function renderAdminComments() {
   });
 }
 
-// 4. Hiển thị danh sách chọn bài khi tạo/sửa danh sách trong Admin
+function getEditingPlaylistSongIds() {
+  if (editingPlaylistId === null) return [];
+  const pl = playlists.find((p) => Number(p.id) === Number(editingPlaylistId));
+  return pl && Array.isArray(pl.song_ids) ? pl.song_ids : [];
+}
+
 function renderPlaylistSongPicker(selectedIds = []) {
   const selectedSet = new Set(selectedIds.map(Number));
   playlistSongPickerEl.innerHTML = "";
@@ -774,7 +817,6 @@ cancelEditPlaylistBtn.addEventListener("click", () => {
   playlistStatus.textContent = "";
 });
 
-// 5. Hiển thị danh sách bài đã đăng trong Admin Panel để xóa
 function renderManageList() {
   manageSongListEl.innerHTML = "";
 
@@ -806,7 +848,6 @@ function renderManageList() {
   });
 }
 
-// Hiển thị các danh sách đã tạo trong Admin Panel để sửa hoặc xóa
 function renderManagePlaylists() {
   managePlaylistListEl.innerHTML = "";
 
@@ -843,16 +884,6 @@ function renderManagePlaylists() {
   });
 }
 
-// Tách đường dẫn file trong bucket 'music' từ public URL
-function extractStoragePath(publicUrl) {
-  if (!publicUrl) return null;
-  const marker = "/object/public/music/";
-  const idx = publicUrl.indexOf(marker);
-  if (idx === -1) return null;
-  return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
-}
-
-// Xóa bài hát khỏi database và dọn file trên bucket 'music'
 async function deleteSong(song, btnEl) {
   const ok = confirm(`Xóa bài "${song.title}" - ${song.artist} không bro?`);
   if (!ok) return;
@@ -901,7 +932,6 @@ async function deleteSong(song, btnEl) {
   renderManagePlaylists();
 }
 
-// Xóa danh sách phát
 async function deletePlaylist(pl, btnEl) {
   const ok = confirm(`Xóa danh sách "${pl.name}" không bro?`);
   if (!ok) return;
@@ -940,7 +970,7 @@ async function deletePlaylist(pl, btnEl) {
   fetchPlaylists();
 }
 
-// 6. Nạp và phát nhạc
+// --- Trình phát nhạc ---
 function loadSong(index, autoPlay = false) {
   if (!activeQueue[index]) return;
   currentSongIndex = index;
@@ -999,8 +1029,7 @@ function getPrevIndex() {
 playPauseBtn.addEventListener("click", () => {
   if (activeQueue.length === 0) return;
   if (!audioPlayer.src) {
-    loadSong(0);
-    playSong();
+    loadSong(0, true);
     return;
   }
   audioPlayer.paused ? playSong() : pauseSong();
@@ -1012,14 +1041,12 @@ prevBtn.addEventListener("click", () => {
     audioPlayer.currentTime = 0;
     return;
   }
-  loadSong(getPrevIndex());
-  playSong();
+  loadSong(getPrevIndex(), true);
 });
 
 nextBtn.addEventListener("click", () => {
   if (activeQueue.length === 0) return;
-  loadSong(getNextIndex());
-  playSong();
+  loadSong(getNextIndex(), true);
 });
 
 audioPlayer.addEventListener("ended", () => {
@@ -1034,8 +1061,7 @@ audioPlayer.addEventListener("ended", () => {
     pauseSong();
     return;
   }
-  loadSong(getNextIndex());
-  playSong();
+  loadSong(getNextIndex(), true);
 });
 
 audioPlayer.addEventListener("play", () => {
@@ -1048,14 +1074,6 @@ audioPlayer.addEventListener("pause", () => {
   renderReleases();
 });
 
-function formatTime(seconds) {
-  if (isNaN(seconds)) return "0:00";
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-}
-
-let lastSavedSecond = -1;
 audioPlayer.addEventListener("timeupdate", () => {
   const { currentTime, duration } = audioPlayer;
   progressBar.value = (currentTime / duration) * 100 || 0;
@@ -1080,7 +1098,7 @@ volumeBar.addEventListener("input", () => {
   savePlayerState();
 });
 
-// 7. Tải file nhạc + ảnh bìa lên bucket 'music' và lưu vào bảng 'songs'
+// --- Đăng bài & tạo/sửa danh sách ---
 uploadBtn.addEventListener("click", async () => {
   const title = songTitleInput.value.trim();
   const artist = songArtistInput.value.trim();
@@ -1155,7 +1173,6 @@ uploadBtn.addEventListener("click", async () => {
   renderManagePlaylists();
 });
 
-// 8. Tạo hoặc cập nhật danh sách phát (tên + ảnh + bài hát đã phát hành)
 createPlaylistBtn.addEventListener("click", async () => {
   const name = playlistNameInput.value.trim();
   const coverFile = playlistCoverFileInput.files[0];
@@ -1239,7 +1256,7 @@ createPlaylistBtn.addEventListener("click", async () => {
   await fetchPlaylists();
 });
 
-// Khởi chạy
+// --- Khởi chạy ---
 async function initApp() {
   audioPlayer.volume = Number(volumeBar.value) || 0.8;
   const savedState = restorePlayerPreferences();
