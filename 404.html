@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAn Music</title>
+  <script>
+    (function () {
+      var loc = window.location;
+      var basePath = "/ban-music/";
+      var subPath = loc.pathname.indexOf(basePath) === 0
+        ? loc.pathname.slice(basePath.length)
+        : loc.pathname.replace(/^\/+/, "");
+
+      var target = basePath + "?p=" + encodeURIComponent(subPath + loc.search) + loc.hash;
+      loc.replace(target);
+    })();
+  </script>
+</head>
+<body></body>
+</html>
