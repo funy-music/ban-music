@@ -13,43 +13,139 @@
     <div class="modal-card">
       <div class="modal-brand">
         <img src="B.jpg" alt="BAn Music Logo" class="brand-logo-sm">
-        <div><h3>Nhập tên của bạn</h3><p class="status-text">Dùng để chào mừng và hiển thị khi bạn bình luận bài hát.</p></div>
+        <div><h3>Nhập tên của bạn</h3><p class="status-text">Dùng để chào mừng, lưu danh sách yêu thích và bình luận bài hát.</p></div>
       </div>
       <input type="text" id="usernameInput" placeholder="Nhập username (ví dụ: Minh, Tùng...)" maxlength="30">
       <button id="usernameOkBtn" class="btn-white">OK</button>
       <p id="usernameError" class="status-text"></p>
     </div>
   </div>
+
   <div class="container">
     <header>
-      <div class="brand-header"><img src="B.jpg" alt="BAn Music Logo" class="brand-logo"><div><h1>BAn Music</h1><p id="welcomeBanner" class="welcome-text"></p></div></div>
-      <button id="changeUsernameBtn" class="btn-outline hidden">Đổi tên</button>
+      <div class="brand-header">
+        <img src="B.jpg" alt="BAn Music Logo" class="brand-logo">
+        <div>
+          <h1>BAn Music</h1>
+          <p id="welcomeBanner" class="welcome-text"></p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="likedFilterBtn" class="btn-outline" type="button">♡ Đã thích (0)</button>
+        <button id="changeUsernameBtn" class="btn-outline hidden" type="button">Đổi tên</button>
+      </div>
     </header>
+
     <section id="adminPanel" class="admin-panel hidden">
-      <div class="upload-header"><h3>Đăng bài hát mới</h3><button id="closeAdminBtn" class="btn-outline">Ẩn</button></div>
-      <input type="text" id="songTitle" placeholder="Tên bài hát"><input type="text" id="songArtist" placeholder="Tên nghệ sĩ">
-      <label class="file-label">File nhạc (.mp3)</label><input type="file" id="audioFile" accept="audio/*">
-      <label class="file-label">Ảnh bìa (tùy chọn)</label><input type="file" id="coverFile" accept="image/*">
-      <button id="uploadBtn" class="btn-white">Tải lên</button><p id="uploadStatus" class="status-text"></p>
-      <div class="manage-section"><h3>Quản lý bài đã đăng</h3><div id="manageSongList" class="manage-list"><p class="status-text">Chưa có bài nào.</p></div></div>
-      <div class="manage-section"><h3>Tạo danh sách mới</h3><input type="text" id="playlistName" placeholder="Tên danh sách (ví dụ: Nhạc chill, Phonk...)"><label class="file-label">Ảnh danh sách (tùy chọn)</label><input type="file" id="playlistCoverFile" accept="image/*"><label class="file-label">Chọn bài hát đã phát hành cho vào danh sách</label><div id="playlistSongPicker" class="song-picker"><p class="status-text">Chưa có bài hát nào để chọn.</p></div><button id="createPlaylistBtn" class="btn-white">Tạo danh sách</button><p id="playlistStatus" class="status-text"></p></div>
-      <div class="manage-section"><h3>Danh sách đã tạo</h3><div id="managePlaylistList" class="manage-list"><p class="status-text">Chưa có danh sách nào.</p></div></div>
-      <div class="manage-section"><h3>Quản lý bình luận</h3><div id="adminCommentList" class="manage-list"><p class="status-text">Chưa có bình luận nào.</p></div></div>
+      <div class="upload-header">
+        <h3>Đăng bài hát mới</h3>
+        <button id="closeAdminBtn" class="btn-outline" type="button">Ẩn</button>
+      </div>
+      <input type="text" id="songTitle" placeholder="Tên bài hát">
+      <input type="text" id="songArtist" placeholder="Tên nghệ sĩ">
+      <label class="file-label">File nhạc (.mp3)</label>
+      <input type="file" id="audioFile" accept="audio/*">
+      <label class="file-label">Ảnh bìa (tùy chọn)</label>
+      <input type="file" id="coverFile" accept="image/*">
+      <button id="uploadBtn" class="btn-white" type="button">Tải lên</button>
+      <p id="uploadStatus" class="status-text"></p>
+
+      <div class="manage-section">
+        <h3>Quản lý bài đã đăng</h3>
+        <div id="manageSongList" class="manage-list"><p class="status-text">Chưa có bài nào.</p></div>
+      </div>
+
+      <div class="manage-section">
+        <h3 id="playlistFormTitle">Tạo danh sách mới</h3>
+        <input type="text" id="playlistName" placeholder="Tên danh sách (ví dụ: Nhạc chill, Phonk...)">
+        <label class="file-label">Ảnh danh sách (tùy chọn)</label>
+        <input type="file" id="playlistCoverFile" accept="image/*">
+        <label class="file-label">Chọn bài hát đã phát hành cho vào danh sách</label>
+        <div id="playlistSongPicker" class="song-picker"><p class="status-text">Chưa có bài hát nào để chọn.</p></div>
+        <div class="form-actions">
+          <button id="createPlaylistBtn" class="btn-white" type="button">Tạo danh sách</button>
+          <button id="cancelEditPlaylistBtn" class="btn-outline hidden" type="button">Hủy sửa</button>
+        </div>
+        <p id="playlistStatus" class="status-text"></p>
+      </div>
+
+      <div class="manage-section">
+        <h3>Danh sách đã tạo</h3>
+        <div id="managePlaylistList" class="manage-list"><p class="status-text">Chưa có danh sách nào.</p></div>
+      </div>
+
+      <div class="manage-section">
+        <h3>Quản lý bình luận</h3>
+        <div id="adminCommentList" class="manage-list"><p class="status-text">Chưa có bình luận nào.</p></div>
+      </div>
     </section>
+
     <main>
-      <div class="section-header"><h2>Bản phát hành mới nhất</h2><button id="showAllReleasesBtn" class="btn-outline hidden">Xem tất cả bản phát hành</button></div>
-      <div class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="songSearchInput" type="search" placeholder="Tìm bài hát hoặc nghệ sĩ..." autocomplete="off" aria-label="Tìm bài hát hoặc nghệ sĩ"></div>
+      <div class="section-header">
+        <div>
+          <h2 id="releasesHeading">Bản phát hành mới nhất</h2>
+          <p id="activeFilterNote" class="filter-note hidden"></p>
+        </div>
+        <button id="showAllReleasesBtn" class="btn-outline hidden" type="button">Xem tất cả bản phát hành</button>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="songSearchInput" type="search" placeholder="Tìm bài hát hoặc nghệ sĩ..." autocomplete="off" aria-label="Tìm bài hát hoặc nghệ sĩ">
+      </div>
+
       <div id="featuredRelease" class="featured-release"></div>
       <div id="songList" class="song-grid"><p class="status-text">Đang tải nhạc...</p></div>
-      <div class="playlist-section"><h2>Danh sách phát</h2><div id="playlistGrid" class="song-grid"><p class="status-text">Chưa có danh sách nào.</p></div></div>
-      <section id="commentSection" class="comment-section"><h2 id="commentHeading">Bình luận</h2><div id="commentFormBox" class="comment-form hidden"><input type="text" id="commentInput" placeholder="Viết bình luận của bạn..." maxlength="300"><button id="sendCommentBtn" class="btn-white">Gửi</button></div><p id="commentStatus" class="status-text">Chọn một bài hát để xem và gửi bình luận.</p><div id="commentList" class="comment-list"></div></section>
+
+      <div class="playlist-section">
+        <h2>Danh sách phát</h2>
+        <div id="playlistGrid" class="playlist-grid"><p class="status-text">Chưa có danh sách nào.</p></div>
+      </div>
+
+      <section id="commentSection" class="comment-section">
+        <h2 id="commentHeading">Bình luận</h2>
+        <div id="commentFormBox" class="comment-form hidden">
+          <input type="text" id="commentInput" placeholder="Viết bình luận của bạn..." maxlength="300">
+          <button id="sendCommentBtn" class="btn-white" type="button">Gửi</button>
+        </div>
+        <p id="commentStatus" class="status-text">Chọn một bài hát để xem và gửi bình luận.</p>
+        <div id="commentList" class="comment-list"></div>
+      </section>
     </main>
   </div>
+
   <footer class="player-bar">
-    <div class="song-info"><img id="currentCover" src="B.jpg" alt="Cover"><div><div id="currentTitle">Chưa chọn bài nào</div><div id="currentArtist" class="artist">---</div></div></div>
-    <div class="player-controls"><div class="buttons"><button id="prevBtn" aria-label="Bài trước">⏮</button><button id="playPauseBtn" class="play-btn" aria-label="Phát hoặc tạm dừng">▶</button><button id="nextBtn" aria-label="Bài tiếp theo">⏭</button></div><div class="progress-container"><span id="currentTime">0:00</span><input type="range" id="progressBar" value="0" min="0" max="100"><span id="duration">0:00</span></div></div>
-    <div class="volume-control"><span>🔊</span><input type="range" id="volumeBar" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="song-info">
+      <img id="currentCover" src="B.jpg" alt="Cover">
+      <div>
+        <div id="currentTitle">Chưa chọn bài nào</div>
+        <div id="currentArtist" class="artist">---</div>
+      </div>
+      <button id="playerLikeBtn" class="icon-toggle-btn" type="button" aria-label="Yêu thích bài hát" title="Yêu thích">♡</button>
+    </div>
+
+    <div class="player-controls">
+      <div class="buttons">
+        <button id="shuffleBtn" class="mode-btn" type="button" aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên">🔀</button>
+        <button id="prevBtn" type="button" aria-label="Bài trước" title="Bài trước">⏮</button>
+        <button id="playPauseBtn" class="play-btn" type="button" aria-label="Phát hoặc tạm dừng" title="Phát / Tạm dừng">▶</button>
+        <button id="nextBtn" type="button" aria-label="Bài tiếp theo" title="Bài tiếp theo">⏭</button>
+        <button id="repeatBtn" class="mode-btn" type="button" aria-label="Lặp lại" title="Lặp lại">🔁</button>
+      </div>
+      <div class="progress-container">
+        <span id="currentTime">0:00</span>
+        <input type="range" id="progressBar" value="0" min="0" max="100">
+        <span id="duration">0:00</span>
+      </div>
+    </div>
+
+    <div class="volume-control">
+      <span>🔊</span>
+      <input type="range" id="volumeBar" min="0" max="1" step="0.05" value="0.8">
+    </div>
   </footer>
-  <audio id="audioPlayer"></audio><script src="app.js"></script>
+
+  <audio id="audioPlayer"></audio>
+  <script src="app.js"></script>
 </body>
 </html>
