@@ -4,9 +4,12 @@ const SUPABASE_ANON_KEY = "sb_publishable_iYkFqIKK0Stdk7XMwUoFOA_b0V2TCSJ";
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const DEFAULT_COVER = "B.jpg";
+const BASE_PATH = "/ban-music/";
+const ARTIST_ROUTE_SLUG = "binh-anx";
 const USERNAME_STORAGE_KEY = "ban_music_username";
 const PLAYER_STATE_KEY = "ban_music_player_state_v1";
 const LIKED_SONGS_PREFIX = "ban_music_liked_songs_";
+const ARTIST_PROFILE_KEY = "ban_music_artist_profile_v1";
 const OFFICIAL_CREATOR_USERNAME = "bình anx";
 
 // Chế độ lặp lại: 0 = tắt, 1 = lặp toàn bộ hàng chờ, 2 = lặp 1 bài
@@ -26,9 +29,17 @@ let onlyLiked = false;
 let isShuffle = false;
 let repeatMode = REPEAT_OFF;
 let editingPlaylistId = null;
+let openMenuSongId = null;
+let isArtistRouteActive = false;
 let currentUsername = localStorage.getItem(USERNAME_STORAGE_KEY) || "";
 let likedSongIds = new Set();
 let lastSavedSecond = -1;
+
+let artistProfile = {
+  name: "Bình Anx",
+  bio: "Tài khoản chính thức trên BAn Music. Nơi chia sẻ các bản nhạc, bản thu mới và cập nhật từ Bình Anx.",
+  avatarUrl: DEFAULT_COVER
+};
 
 // Phần tử username & lời chào
 const usernameModal = document.getElementById("usernameModal");
@@ -38,6 +49,21 @@ const usernameError = document.getElementById("usernameError");
 const welcomeBanner = document.getElementById("welcomeBanner");
 const changeUsernameBtn = document.getElementById("changeUsernameBtn");
 const likedFilterBtn = document.getElementById("likedFilterBtn");
+
+// Điều hướng trang chính & trang tác giả /binh-anx
+const brandHomeBtn = document.getElementById("brandHomeBtn");
+const openArtistPageBtn = document.getElementById("openArtistPageBtn");
+const backFromArtistBtn = document.getElementById("backFromArtistBtn");
+const homeMainViewEl = document.getElementById("homeMainView");
+const artistPageViewEl = document.getElementById("artistPageView");
+const artistPageAvatarEl = document.getElementById("artistPageAvatar");
+const artistPageNameEl = document.getElementById("artistPageName");
+const artistPageBadgeSlotEl = document.getElementById("artistPageBadgeSlot");
+const artistPageBioEl = document.getElementById("artistPageBio");
+const artistSongCountEl = document.getElementById("artistSongCount");
+const artistCommentCountEl = document.getElementById("artistCommentCount");
+const playAllArtistBtn = document.getElementById("playAllArtistBtn");
+const artistSongListEl = document.getElementById("artistSongList");
 
 // Phần tử giao diện trình phát & mục hiển thị
 const releasesHeadingEl = document.getElementById("releasesHeading");
@@ -70,7 +96,7 @@ const sendCommentBtn = document.getElementById("sendCommentBtn");
 const commentStatus = document.getElementById("commentStatus");
 const commentListEl = document.getElementById("commentList");
 
-// Phần tử Admin: đăng nhạc, quản lý bài, tạo/sửa/quản lý danh sách, quản lý bình luận
+// Phần tử Admin: đăng nhạc, hồ sơ tác giả, quản lý bài, tạo/sửa/quản lý danh sách, quản lý bình luận
 const adminPanel = document.getElementById("adminPanel");
 const closeAdminBtn = document.getElementById("closeAdminBtn");
 const songTitleInput = document.getElementById("songTitle");
@@ -79,6 +105,13 @@ const audioFileInput = document.getElementById("audioFile");
 const coverFileInput = document.getElementById("coverFile");
 const uploadBtn = document.getElementById("uploadBtn");
 const uploadStatus = document.getElementById("uploadStatus");
+
+const artistProfileNameInput = document.getElementById("artistProfileName");
+const artistProfileBioInput = document.getElementById("artistProfileBio");
+const artistAvatarFileInput = document.getElementById("artistAvatarFile");
+const saveArtistProfileBtn = document.getElementById("saveArtistProfileBtn");
+const artistProfileStatus = document.getElementById("artistProfileStatus");
+
 const manageSongListEl = document.getElementById("manageSongList");
 
 const playlistFormTitleEl = document.getElementById("playlistFormTitle");
@@ -105,9 +138,10 @@ function isOfficialBanUsername(username) {
   return String(username ?? "").trim().toLowerCase() === OFFICIAL_CREATOR_USERNAME;
 }
 
-function getTiltedWhiteCheckBadgeHtml() {
+function getTiltedWhiteCheckBadgeHtml(sizeClass = "") {
+  const extraClass = sizeClass ? ` ${sizeClass}` : "";
   return `
-    <span class="verified-app-badge" title="Tài khoản chính chủ BAn Music" aria-label="Đã xác minh">
+    <span class="verified-app-badge${extraClass}" title="Tài khoản chính chủ BAn Music" aria-label="Đã xác minh">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3" y="3" width="18" height="18" rx="3.5" fill="#ffffff" />
         <path
@@ -169,6 +203,191 @@ function extractStoragePath(publicUrl) {
   return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
 }
 
+// --- Routing GitHub Pages: /ban-music/ và /ban-music/binh-anx ---
+function resolveRouteFromLocation() {
+  const params = new URLSearchParams(window.location.search);
+  const redirectedPath = params.get("p");
+
+  if (redirectedPath) {
+    const cleanRedirect = redirectedPath.replace(/^\/+/, "").split("?")[0].replace(/\/+$/, "");
+    const targetRoute = cleanRedirect === ARTIST_ROUTE_SLUG ? `${BASE_PATH}${ARTIST_ROUTE_SLUG}` : BASE_PATH;
+    window.history.replaceState({}, "", targetRoute);
+    return cleanRedirect === ARTIST_ROUTE_SLUG;
+  }
+
+  const pathname = window.location.pathname;
+  const relPath = pathname.startsWith(BASE_PATH)
+    ? pathname.slice(BASE_PATH.length).replace(/^\/+|\/+$/g, "")
+    : pathname.replace(/^\/+|\/+$/g, "");
+
+  return relPath === ARTIST_ROUTE_SLUG;
+}
+
+function navigateToArtistPage(push = true) {
+  openMenuSongId = null;
+  isArtistRouteActive = true;
+  if (push) {
+    const targetUrl = `${BASE_PATH}${ARTIST_ROUTE_SLUG}`;
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState({ view: "artist" }, "", targetUrl);
+    }
+  }
+  syncViewVisibility();
+  renderArtistPage();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function navigateToHomePage(push = true) {
+  openMenuSongId = null;
+  isArtistRouteActive = false;
+  if (push) {
+    if (window.location.pathname !== BASE_PATH) {
+      window.history.pushState({ view: "home" }, "", BASE_PATH);
+    }
+  }
+  syncViewVisibility();
+  renderReleases();
+  renderPlaylists();
+}
+
+function syncViewVisibility() {
+  if (isArtistRouteActive) {
+    homeMainViewEl.classList.add("hidden");
+    artistPageViewEl.classList.remove("hidden");
+    openArtistPageBtn.classList.add("active");
+    document.title = `${artistProfile.name || "Bình Anx"} — BAn Music`;
+  } else {
+    artistPageViewEl.classList.add("hidden");
+    homeMainViewEl.classList.remove("hidden");
+    openArtistPageBtn.classList.remove("active");
+    document.title = "BAn Music";
+  }
+}
+
+window.addEventListener("popstate", () => {
+  isArtistRouteActive = resolveRouteFromLocation();
+  syncViewVisibility();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
+});
+
+brandHomeBtn.addEventListener("click", () => navigateToHomePage(true));
+backFromArtistBtn.addEventListener("click", () => navigateToHomePage(true));
+openArtistPageBtn.addEventListener("click", () => navigateToArtistPage(true));
+
+// --- Hồ sơ tác giả (Bình Anx) ---
+function loadArtistProfile() {
+  try {
+    const raw = localStorage.getItem(ARTIST_PROFILE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      artistProfile = {
+        name: (parsed.name || "").trim() || "Bình Anx",
+        bio: typeof parsed.bio === "string" && parsed.bio.trim()
+          ? parsed.bio.trim()
+          : "Tài khoản chính thức trên BAn Music. Nơi chia sẻ các bản nhạc, bản thu mới và cập nhật từ Bình Anx.",
+        avatarUrl: parsed.avatarUrl || DEFAULT_COVER
+      };
+    }
+  } catch {
+    // Dùng mặc định
+  }
+  syncArtistProfileInputs();
+  renderArtistPage();
+}
+
+function syncArtistProfileInputs() {
+  artistProfileNameInput.value = artistProfile.name;
+  artistProfileBioInput.value = artistProfile.bio;
+}
+
+function renderArtistPage() {
+  const displayName = artistProfile.name || "Bình Anx";
+  artistPageNameEl.textContent = displayName;
+  artistPageBioEl.textContent = artistProfile.bio || "";
+  artistPageAvatarEl.src = artistProfile.avatarUrl || DEFAULT_COVER;
+  artistPageAvatarEl.alt = displayName;
+  openArtistPageBtn.textContent = `Trang ${displayName}`;
+
+  const showBadge = isOfficialBanUsername(displayName) || isOfficialBanUsername("Bình Anx");
+  artistPageBadgeSlotEl.innerHTML = showBadge
+    ? getTiltedWhiteCheckBadgeHtml("verified-app-badge--lg")
+    : "";
+
+  const artistSongs = allSongs;
+  const totalComments = artistSongs.reduce((sum, s) => sum + getSongCommentCount(s.id), 0);
+  artistSongCountEl.textContent = `${artistSongs.length} bài hát`;
+  artistCommentCountEl.textContent = `${totalComments} bình luận`;
+
+  artistSongListEl.innerHTML = "";
+  if (artistSongs.length === 0) {
+    artistSongListEl.innerHTML = `<p class="status-text">Chưa có bài hát nào trên trang của ${escapeHtml(displayName)}.</p>`;
+    return;
+  }
+
+  artistSongs.forEach((song) => {
+    const row = createSongRowElement(song, artistSongs);
+    artistSongListEl.appendChild(row);
+  });
+}
+
+playAllArtistBtn.addEventListener("click", () => {
+  if (allSongs.length === 0) return;
+  activePlaylistId = null;
+  activeQueue = [...allSongs];
+  loadSong(0, true);
+});
+
+saveArtistProfileBtn.addEventListener("click", async () => {
+  const nextName = artistProfileNameInput.value.trim() || "Bình Anx";
+  const nextBio = artistProfileBioInput.value.trim()
+    || "Tài khoản chính thức trên BAn Music. Nơi chia sẻ các bản nhạc, bản thu mới và cập nhật từ Bình Anx.";
+  const avatarFile = artistAvatarFileInput.files[0];
+
+  saveArtistProfileBtn.disabled = true;
+  artistProfileStatus.textContent = "Đang lưu hồ sơ tác giả...";
+
+  let nextAvatarUrl = artistProfile.avatarUrl || DEFAULT_COVER;
+
+  if (avatarFile) {
+    const avatarPath = `artist/${Date.now()}-${sanitizeFileName(avatarFile.name)}`;
+    const { error: uploadErr } = await supabaseClient.storage
+      .from("music")
+      .upload(avatarPath, avatarFile);
+
+    if (uploadErr) {
+      artistProfileStatus.textContent = `Lỗi tải avatar: ${uploadErr.message}`;
+      saveArtistProfileBtn.disabled = false;
+      return;
+    }
+
+    const oldPath = extractStoragePath(artistProfile.avatarUrl);
+    if (oldPath) {
+      await supabaseClient.storage.from("music").remove([oldPath]);
+    }
+
+    const { data: urlData } = supabaseClient.storage
+      .from("music")
+      .getPublicUrl(avatarPath);
+    nextAvatarUrl = urlData.publicUrl;
+  }
+
+  artistProfile = {
+    name: nextName,
+    bio: nextBio,
+    avatarUrl: nextAvatarUrl
+  };
+
+  localStorage.setItem(ARTIST_PROFILE_KEY, JSON.stringify(artistProfile));
+  artistAvatarFileInput.value = "";
+  saveArtistProfileBtn.disabled = false;
+  artistProfileStatus.textContent = "Đã lưu hồ sơ tác giả thành công!";
+  syncArtistProfileInputs();
+  renderArtistPage();
+  syncViewVisibility();
+});
+
 // --- Yêu thích theo username ---
 function getLikedStorageKey() {
   const userKey = (currentUsername || "guest").trim().toLowerCase();
@@ -201,6 +420,9 @@ function toggleLikeSong(songId) {
   }
   saveLikedSongs();
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
 }
 
 function updateLikedUI() {
@@ -220,8 +442,12 @@ playerLikeBtn.addEventListener("click", () => {
 
 likedFilterBtn.addEventListener("click", () => {
   onlyLiked = !onlyLiked;
-  updateLikedUI();
-  renderReleases();
+  if (isArtistRouteActive) {
+    navigateToHomePage(true);
+  } else {
+    updateLikedUI();
+    renderReleases();
+  }
 });
 
 // --- Lưu trạng thái trình phát gần nhất ---
@@ -263,12 +489,9 @@ function updatePlaybackModeButtons() {
   if (repeatMode === REPEAT_ONE) {
     repeatBtn.textContent = "🔂";
     repeatBtn.title = "Lặp lại 1 bài";
-  } else if (repeatMode === REPEAT_ALL) {
-    repeatBtn.textContent = "🔁";
-    repeatBtn.title = "Lặp lại danh sách";
   } else {
     repeatBtn.textContent = "🔁";
-    repeatBtn.title = "Tắt lặp lại";
+    repeatBtn.title = repeatMode === REPEAT_ALL ? "Lặp lại danh sách" : "Tắt lặp lại";
   }
 }
 
@@ -300,6 +523,9 @@ function updateUsernameUI() {
   }
   loadLikedSongs();
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
 }
 
 function submitUsername() {
@@ -334,6 +560,16 @@ document.addEventListener("keydown", (e) => {
 
 closeAdminBtn.addEventListener("click", () => {
   adminPanel.classList.add("hidden");
+});
+
+document.addEventListener("click", (e) => {
+  if (openMenuSongId !== null && !e.target.closest(".row-more-btn") && !e.target.closest(".row-context-menu")) {
+    openMenuSongId = null;
+    renderReleases();
+    if (isArtistRouteActive) {
+      renderArtistPage();
+    }
+  }
 });
 
 // --- Dữ liệu Supabase ---
@@ -377,6 +613,7 @@ async function fetchReleases() {
   }
 
   renderReleases();
+  renderArtistPage();
   renderManageList();
   renderPlaylistSongPicker(editingPlaylistId ? getEditingPlaylistSongIds() : []);
   renderCommentsForSelectedSong();
@@ -417,6 +654,7 @@ async function fetchComments() {
   renderCommentsForSelectedSong();
   renderAdminComments();
   renderReleases();
+  renderArtistPage();
 }
 
 // --- Hiển thị bài hát, nổi bật & danh sách phát ---
@@ -470,6 +708,98 @@ function renderFeaturedRelease(listToShow) {
   featuredReleaseEl.appendChild(box);
 }
 
+function createSongRowElement(song, queueList) {
+  const row = document.createElement("div");
+  row.className = "song-row";
+  row.setAttribute("role", "button");
+  row.tabIndex = 0;
+
+  const isCurrentSong = currentSelectedSong && Number(currentSelectedSong.id) === Number(song.id) && audioPlayer.src;
+  if (isCurrentSong) {
+    row.classList.add("active");
+  }
+
+  const coverImg = escapeHtml(song.cover_url || DEFAULT_COVER);
+  const isPlayingNow = isCurrentSong && !audioPlayer.paused;
+  const isLiked = likedSongIds.has(Number(song.id));
+  const cmtCount = getSongCommentCount(song.id);
+  const isMenuOpen = Number(openMenuSongId) === Number(song.id);
+
+  row.innerHTML = `
+    <img class="song-row-cover" src="${coverImg}" alt="${escapeHtml(song.title)}">
+    <div class="song-row-meta">
+      <div class="song-row-title">${escapeHtml(song.title)}</div>
+      <div class="song-row-artist">
+        <button type="button" class="song-row-artist-link">${escapeHtml(song.artist)}</button>
+      </div>
+      <div class="song-row-sub">${cmtCount} bình luận</div>
+    </div>
+    <div class="song-row-actions">
+      <button type="button" class="row-like-btn ${isLiked ? "liked" : ""}" aria-label="Yêu thích ${escapeHtml(song.title)}">${isLiked ? "♥" : "♡"}</button>
+      <button type="button" class="row-more-btn" aria-label="Tùy chọn bài hát ${escapeHtml(song.title)}" title="Tùy chọn">⋯</button>
+      <span class="song-row-play" aria-hidden="true">${isPlayingNow ? "⏸" : "▶"}</span>
+    </div>
+    ${isMenuOpen ? `
+      <div class="row-context-menu" role="menu">
+        <button type="button" class="row-context-item go-artist-menu-btn" role="menuitem">
+          <span>Đi tới trang của tác giả</span>
+        </button>
+      </div>
+    ` : ""}
+  `;
+
+  const artistLinkBtn = row.querySelector(".song-row-artist-link");
+  artistLinkBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    navigateToArtistPage(true);
+  });
+
+  const likeBtn = row.querySelector(".row-like-btn");
+  likeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleLikeSong(song.id);
+  });
+
+  const moreBtn = row.querySelector(".row-more-btn");
+  moreBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openMenuSongId = Number(openMenuSongId) === Number(song.id) ? null : song.id;
+    renderReleases();
+    if (isArtistRouteActive) {
+      renderArtistPage();
+    }
+  });
+
+  const goArtistBtn = row.querySelector(".go-artist-menu-btn");
+  if (goArtistBtn) {
+    goArtistBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      navigateToArtistPage(true);
+    });
+  }
+
+  const triggerRowPlay = () => {
+    openMenuSongId = null;
+    activeQueue = [...queueList];
+    const indexInQueue = activeQueue.findIndex((item) => Number(item.id) === Number(song.id));
+    if (isCurrentSong) {
+      audioPlayer.paused ? playSong() : pauseSong();
+    } else {
+      loadSong(indexInQueue >= 0 ? indexInQueue : 0, true);
+    }
+  };
+
+  row.addEventListener("click", triggerRowPlay);
+  row.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      triggerRowPlay();
+    }
+  });
+
+  return row;
+}
+
 function renderReleases() {
   songListEl.innerHTML = "";
   const activePlaylist = activePlaylistId !== null
@@ -515,59 +845,7 @@ function renderReleases() {
   }
 
   listToShow.forEach((song) => {
-    const row = document.createElement("div");
-    row.className = "song-row";
-    row.setAttribute("role", "button");
-    row.tabIndex = 0;
-
-    const isCurrentSong = currentSelectedSong && Number(currentSelectedSong.id) === Number(song.id) && audioPlayer.src;
-    if (isCurrentSong) {
-      row.classList.add("active");
-    }
-
-    const coverImg = escapeHtml(song.cover_url || DEFAULT_COVER);
-    const isPlayingNow = isCurrentSong && !audioPlayer.paused;
-    const isLiked = likedSongIds.has(Number(song.id));
-    const cmtCount = getSongCommentCount(song.id);
-
-    row.innerHTML = `
-      <img class="song-row-cover" src="${coverImg}" alt="${escapeHtml(song.title)}">
-      <div class="song-row-meta">
-        <div class="song-row-title">${escapeHtml(song.title)}</div>
-        <div class="song-row-artist">${escapeHtml(song.artist)}</div>
-        <div class="song-row-sub">${cmtCount} bình luận</div>
-      </div>
-      <div class="song-row-actions">
-        <button type="button" class="row-like-btn ${isLiked ? "liked" : ""}" aria-label="Yêu thích ${escapeHtml(song.title)}">${isLiked ? "♥" : "♡"}</button>
-        <span class="song-row-play" aria-hidden="true">${isPlayingNow ? "⏸" : "▶"}</span>
-      </div>
-    `;
-
-    const likeBtn = row.querySelector(".row-like-btn");
-    likeBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleLikeSong(song.id);
-    });
-
-    const triggerRowPlay = () => {
-      activeQueue = [...listToShow];
-      const indexInQueue = activeQueue.findIndex((item) => Number(item.id) === Number(song.id));
-      if (isCurrentSong) {
-        audioPlayer.paused ? playSong() : pauseSong();
-      } else {
-        loadSong(indexInQueue >= 0 ? indexInQueue : 0, true);
-      }
-    };
-
-    row.addEventListener("click", triggerRowPlay);
-    row.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        triggerRowPlay();
-      }
-    });
-
-    songListEl.appendChild(row);
+    songListEl.appendChild(createSongRowElement(song, listToShow));
   });
 }
 
@@ -982,6 +1260,9 @@ function loadSong(index, autoPlay = false) {
   currentArtistEl.textContent = song.artist;
   updateLikedUI();
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
   renderCommentsForSelectedSong();
   savePlayerState();
   if (autoPlay) {
@@ -994,12 +1275,18 @@ function playSong() {
   audioPlayer.play().catch(() => {});
   playPauseBtn.textContent = "⏸";
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
 }
 
 function pauseSong() {
   audioPlayer.pause();
   playPauseBtn.textContent = "▶";
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
 }
 
 function getNextIndex() {
@@ -1067,11 +1354,17 @@ audioPlayer.addEventListener("ended", () => {
 audioPlayer.addEventListener("play", () => {
   playPauseBtn.textContent = "⏸";
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
 });
 
 audioPlayer.addEventListener("pause", () => {
   playPauseBtn.textContent = "▶";
   renderReleases();
+  if (isArtistRouteActive) {
+    renderArtistPage();
+  }
 });
 
 audioPlayer.addEventListener("timeupdate", () => {
@@ -1260,6 +1553,9 @@ createPlaylistBtn.addEventListener("click", async () => {
 async function initApp() {
   audioPlayer.volume = Number(volumeBar.value) || 0.8;
   const savedState = restorePlayerPreferences();
+  isArtistRouteActive = resolveRouteFromLocation();
+  loadArtistProfile();
+  syncViewVisibility();
   updateUsernameUI();
 
   await fetchReleases();
