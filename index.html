@@ -13,17 +13,20 @@
     <div class="modal-card">
       <div class="modal-brand">
         <img src="B.jpg" alt="BAn Music Logo" class="brand-logo-sm">
-        <div><h3>Nhập tên của bạn</h3><p class="status-text">Dùng để chào mừng, lưu danh sách yêu thích và bình luận bài hát.</p></div>
+        <div>
+          <h3>Nhập tên của bạn</h3>
+          <p class="status-text">Dùng để chào mừng, lưu danh sách yêu thích và bình luận bài hát.</p>
+        </div>
       </div>
       <input type="text" id="usernameInput" placeholder="Nhập username (ví dụ: Minh, Tùng...)" maxlength="30">
-      <button id="usernameOkBtn" class="btn-white">OK</button>
+      <button id="usernameOkBtn" class="btn-white" type="button">OK</button>
       <p id="usernameError" class="status-text"></p>
     </div>
   </div>
 
   <div class="container">
     <header>
-      <div class="brand-header">
+      <div class="brand-header" id="brandHomeBtn" title="Về trang chủ BAn Music">
         <img src="B.jpg" alt="BAn Music Logo" class="brand-logo">
         <div>
           <h1>BAn Music</h1>
@@ -31,6 +34,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="openArtistPageBtn" class="btn-outline" type="button">Trang Bình Anx</button>
         <button id="likedFilterBtn" class="btn-outline" type="button">♡ Đã thích (0)</button>
         <button id="changeUsernameBtn" class="btn-outline hidden" type="button">Đổi tên</button>
       </div>
@@ -49,6 +53,18 @@
       <input type="file" id="coverFile" accept="image/*">
       <button id="uploadBtn" class="btn-white" type="button">Tải lên</button>
       <p id="uploadStatus" class="status-text"></p>
+
+      <div class="manage-section">
+        <h3>Hồ sơ trang tác giả (Bình Anx)</h3>
+        <input type="text" id="artistProfileName" placeholder="Tên tác giả (mặc định: Bình Anx)">
+        <textarea id="artistProfileBio" class="admin-textarea" rows="3" placeholder="Viết mô tả ngắn cho trang nhạc của Bình Anx..."></textarea>
+        <label class="file-label">Ảnh avatar tác giả</label>
+        <input type="file" id="artistAvatarFile" accept="image/*">
+        <div class="form-actions">
+          <button id="saveArtistProfileBtn" class="btn-white" type="button">Lưu hồ sơ tác giả</button>
+        </div>
+        <p id="artistProfileStatus" class="status-text"></p>
+      </div>
 
       <div class="manage-section">
         <h3>Quản lý bài đã đăng</h3>
@@ -80,7 +96,39 @@
       </div>
     </section>
 
-    <main>
+    <section id="artistPageView" class="artist-page hidden" aria-label="Trang tác giả">
+      <div class="artist-top-bar">
+        <button id="backFromArtistBtn" class="btn-outline" type="button">← Trang chủ</button>
+        <span class="artist-url-pill">/binh-anx</span>
+      </div>
+
+      <div class="artist-hero">
+        <img id="artistPageAvatar" class="artist-avatar" src="B.jpg" alt="Bình Anx">
+        <div class="artist-hero-info">
+          <span class="artist-kicker">Nghệ sĩ chính thức</span>
+          <div class="artist-name-row">
+            <h2 id="artistPageName">Bình Anx</h2>
+            <span id="artistPageBadgeSlot"></span>
+          </div>
+          <p id="artistPageBio" class="artist-bio"></p>
+          <div class="artist-stats">
+            <span id="artistSongCount">0 bài hát</span>
+            <span>•</span>
+            <span id="artistCommentCount">0 bình luận</span>
+          </div>
+          <div class="artist-hero-actions">
+            <button id="playAllArtistBtn" class="btn-white" type="button">▶ Phát tất cả</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="artist-tracks-section">
+        <h3>Danh sách nhạc</h3>
+        <div id="artistSongList" class="song-grid"></div>
+      </div>
+    </section>
+
+    <main id="homeMainView">
       <div class="section-header">
         <div>
           <h2 id="releasesHeading">Bản phát hành mới nhất</h2>
@@ -146,6 +194,6 @@
   </footer>
 
   <audio id="audioPlayer"></audio>
-  <script src="app.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>
