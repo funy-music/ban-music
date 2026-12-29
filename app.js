@@ -80,6 +80,9 @@ const prevBtn = document.getElementById("prevBtn");
 const nextBtn = document.getElementById("nextBtn");
 const repeatBtn = document.getElementById("repeatBtn");
 const playerLikeBtn = document.getElementById("playerLikeBtn");
+const playerShareBtn = document.getElementById("playerShareBtn");
+const toastEl = document.getElementById("toast");
+let toastTimer = null;
 const progressBar = document.getElementById("progressBar");
 const volumeBar = document.getElementById("volumeBar");
 const currentTimeEl = document.getElementById("currentTime");
@@ -440,6 +443,57 @@ playerLikeBtn.addEventListener("click", () => {
   toggleLikeSong(currentSelectedSong.id);
 });
 
+function showToast(msg) {
+  if (!toastEl) return;
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2200);
+}
+
+function getSongShareUrl(song) {
+  const url = new URL(window.location.origin + BASE_PATH);
+  url.searchParams.set("song", song.id);
+  return url.toString();
+}
+
+async function shareSong(song) {
+  if (!song) return;
+  const shareUrl = getSongShareUrl(song);
+  const shareData = {
+    title: `${song.title} — ${song.artist}`,
+    text: `Nghe "${song.title}" của ${song.artist} trên BAn Music`,
+    url: shareUrl
+  };
+
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast("Đã sao chép link bài hát!");
+  } catch {
+    prompt("Copy link bài hát này:", shareUrl);
+  }
+}
+
+if (playerShareBtn) {
+  playerShareBtn.addEventListener("click", () => {
+    if (!currentSelectedSong) {
+      showToast("Chọn một bài hát trước đã nha.");
+      return;
+    }
+    shareSong(currentSelectedSong);
+  });
+}
+
+
 likedFilterBtn.addEventListener("click", () => {
   onlyLiked = !onlyLiked;
   if (isArtistRouteActive) {
@@ -743,6 +797,10 @@ function createSongRowElement(song, queueList) {
       <div class="row-context-menu" role="menu">
         <button type="button" class="row-context-item go-artist-menu-btn" role="menuitem">
           <span>Đi tới trang của tác giả</span>
+                  <button type="button" class="row-context-item share-song-menu-btn" role="menuitem">
+          <span>Chia sẻ bài hát</span>
+        </button>
+
         </button>
       </div>
     ` : ""}
@@ -777,6 +835,18 @@ function createSongRowElement(song, queueList) {
       navigateToArtistPage(true);
     });
   }
+
+    const shareMenuBtn = row.querySelector(".share-song-menu-btn");
+  if (shareMenuBtn) {
+    shareMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openMenuSongId = null;
+      renderReleases();
+      if (isArtistRouteActive) renderArtistPage();
+      shareSong(song);
+    });
+  }
+
 
   const triggerRowPlay = () => {
     openMenuSongId = null;
@@ -1561,6 +1631,21 @@ async function initApp() {
   await fetchReleases();
   await fetchPlaylists();
   await fetchComments();
+
+    const params = new URLSearchParams(window.location.search);
+  const sharedSongId = params.get("song");
+
+  if (sharedSongId) {
+    const sharedIdx = allSongs.findIndex((s) => Number(s.id) === Number(sharedSongId));
+    if (sharedIdx >= 0) {
+      activePlaylistId = null;
+      activeQueue = [...allSongs];
+      loadSong(sharedIdx, false);
+      showToast(`Đang mở: ${allSongs[sharedIdx].title}`);
+      return;
+    }
+  }
+
 
   if (savedState && savedState.songId) {
     if (savedState.playlistId) {
